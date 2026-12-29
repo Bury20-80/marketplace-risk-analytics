@@ -1,0 +1,27 @@
+# Node / Build artifacts
+node_modules/
+dist/
+*.log
+
+# Python / dbt / DuckDB artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+data/*.duckdb
+data/*.duckdb.wal
+data/hitl_audit_log.json
+data/pipeline_metrics.json
+dbt_project/target/
+dbt_project/logs/
+dbt_project/dbt_packages/
+
+# Large raw Kaggle Olist CSVs (keep lightweight data/sample_olist/ tracked for CI)
+data/raw/*.csv
+
+# Local secrets & verification captures
+.env
+.env.local
+.playwright-cli/

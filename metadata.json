@@ -1,0 +1,8 @@
+{
+  "name": "OpsGuard AI",
+  "description": "Olist OpsGuard AI — Autonomous Data Quality, Seller Risk & Grounded AI Triage platform combining dbt-style SQL data contracts, rolling Z-score anomaly detection, deterministic Numeric Grounding verification, HITL workflows, and a 25-case LLM evaluation suite.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

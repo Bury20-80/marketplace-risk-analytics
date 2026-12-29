@@ -1,0 +1,32 @@
+services:
+  pipeline:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: pipeline
+    container_name: olist-opsguard-pipeline
+    volumes:
+      - opsguard_data:/app/data
+    restart: "no"
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    container_name: olist-opsguard-web
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+    volumes:
+      - opsguard_data:/app/data
+    depends_on:
+      pipeline:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+volumes:
+  opsguard_data:

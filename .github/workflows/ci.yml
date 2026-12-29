@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  web-and-evals:
+    name: Web Build, Unit Tests & 25-Case Evals
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript typecheck (lint)
+        run: npm run lint
+
+      - name: Build production bundle
+        run: npm run build
+
+      - name: Run engine unit tests (node:test)
+        run: npm test
+
+      - name: Run 25-case Golden Eval Suite & assert CI gates
+        run: |
+          npm run --silent evals -- --json > eval-report.json
+          node -e '
+            const fs = require("node:fs");
+            const report = JSON.parse(fs.readFileSync("eval-report.json", "utf8"));
+            console.log("Eval Summary:", {
+              accuracy: report.classificationAccuracyPct,
+              hallucinationRate: report.numericHallucinationRatePct,
+              p95LatencyMs: report.p95LatencyMs,
+              costPer1kUsd: report.estimatedCostPer1000AlertsUsd
+            });
+            if (report.numericHallucinationRatePct !== 0) {
+              throw new Error(`Hallucination rate must be 0, got ${report.numericHallucinationRatePct}`);
+            }
+            if (report.classificationAccuracyPct < 90) {
+              throw new Error(`Accuracy must be >= 90%, got ${report.classificationAccuracyPct}%`);
+            }
+          '
+
+  python-and-dbt:
+    name: Python Ruff, Pytest & dbt-duckdb Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install Python & dbt-duckdb dependencies
+        run: pip install -r requirements.txt
+
+      - name: Lint Python with Ruff
+        run: ruff check scripts/ tests/
+
+      - name: Run Pytest suite
+        run: pytest -v tests/
+
+      - name: Load sample Olist data to DuckDB & run dbt build
+        run: |
+          python scripts/run_pipeline.py
+          dbt build --profiles-dir dbt_project --project-dir dbt_project
+
+  docker-build:
+    name: Docker Image Build Verification
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build production web image
+        run: docker build --target runtime -t olist-opsguard-ai:ci .
+
+      - name: Build DuckDB/dbt pipeline image
+        run: docker build --target pipeline -t olist-opsguard-pipeline:ci .

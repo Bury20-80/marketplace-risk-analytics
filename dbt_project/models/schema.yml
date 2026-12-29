@@ -1,0 +1,74 @@
+version: 2
+
+models:
+  - name: stg_orders
+    description: "Standardized orders with timestamp anomaly quarantine flag."
+    columns:
+      - name: order_id
+        tests:
+          - not_null
+          - unique
+      - name: customer_id
+        tests:
+          - not_null
+
+  - name: stg_order_items
+    description: "Atomic order-item grain with additive item_gmv."
+    columns:
+      - name: order_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_orders')
+              field: order_id
+      - name: seller_id
+        tests:
+          - not_null
+          - relationships:
+              to: source('raw_olist', 'raw_sellers')
+              field: seller_id
+
+  - name: int_order_facts
+    description: "Order grain fact table (1 row = 1 order_id)."
+    columns:
+      - name: order_id
+        tests:
+          - not_null
+          - unique
+      - name: customer_state
+        tests:
+          - not_null
+
+  - name: int_seller_order_facts
+    description: "Seller-order grain fact table (1 row = order_id x seller_id)."
+    columns:
+      - name: order_id
+        tests:
+          - not_null
+      - name: seller_id
+        tests:
+          - not_null
+          - relationships:
+              to: source('raw_olist', 'raw_sellers')
+              field: seller_id
+
+  - name: mart_seller_risk
+    description: "Rule-based seller risk tier mart."
+    columns:
+      - name: seller_id
+        tests:
+          - not_null
+          - unique
+      - name: risk_tier
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['HIGH', 'MEDIUM', 'LOW', 'WATCH']
+
+  - name: mart_revenue_concentration
+    description: "Pareto cumulative revenue concentration mart."
+    columns:
+      - name: seller_id
+        tests:
+          - not_null
+          - unique
